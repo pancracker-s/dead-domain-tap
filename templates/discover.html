@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="max-w-2xl mx-auto">
+  <div class="bg-gray-900/50 p-8 rounded-xl border border-gray-800">
+    <h2 class="text-2xl font-bold text-red-500 mb-6">Auto-Discover Dead Domains</h2>
+    <p class="text-gray-400 mb-6">Enter a keyword (dead company, expired brand, or TLD). We'll pull subdomains from Certificate Transparency logs, check DNS, and fingerprint takeover targets automatically.</p>
+    <form method="post" class="space-y-4">
+      <div>
+        <label class="block text-sm font-semibold text-gray-300 mb-1">Keyword</label>
+        <input name="keyword" type="text" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-4 text-sm font-mono text-gray-200 focus:ring-2 focus:ring-red-500 outline-none" placeholder="e.g. defunctstartup" required>
+      </div>
+      <p class="text-xs text-gray-500 mt-1">Searches crt.sh for matching certificates, then scans each subdomain.</p>
+      <button class="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-4 rounded-lg transition">Start Discovery</button>
+    </form>
+    <div class="mt-8 pt-6 border-t border-gray-800">
+      <h3 class="text-sm font-semibold text-gray-400 mb-3">How it works</h3>
+      <ul class="space-y-2 text-sm text-gray-400 list-disc pl-5">
+        <li>Query Certificate Transparency logs for subdomains</li>
+        <li>Check DNS resolution (NXDOMAIN = dead)</li>
+        <li>HTTP fingerprint resolving hosts against 25+ takeover services</li>
+        <li>Save HIGH risk targets to your dashboard</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
