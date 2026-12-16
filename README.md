@@ -1,44 +1,40 @@
 # dead-domain-tap
 
-Subdomain takeover scanner + webhook harvester. Catch what others abandon.
+Auto-discover dead domains, fingerprint subdomain takeovers, and harvest their webhooks — all in one dark web app.
 
-Two tools in one repo:
+## What it does
 
-1. `scanner.py` — concurrent takeover fingerprinting across 25+ services (GitHub Pages, Heroku, AWS S3, Webflow, Surge, Shopify, Azure, CloudFront, Zendesk, and more).
-2. `catcher.py` — a Flask webhook receiver that logs every HTTP request to `captured.jsonl`. Point a dead domain's webhooks/API callbacks at it and harvest the stream.
+1. **Auto-Discover** — feed it a keyword (dead startup, expired brand, TLD). It pulls subdomains from Certificate Transparency logs (crt.sh), checks DNS, and flags NXDOMAIN domains plus live takeover fingerprints.
+2. **Manual Scan** — paste a list of targets, get concurrent fingerprinting across 25+ services.
+3. **Webhook Catcher** — `/catch/*` endpoint logs every HTTP request to SQLite. Point dead domains' callbacks at it and own the stream.
+4. **Dashboard** — live findings table, risk badges, capture log, JSON API.
 
-## scanner.py
+## Run it
 
-```
-usage: python3 scanner.py targets.txt [threads] [format]
-```
-
-- `targets.txt` — one domain/URL per line.
-- `threads` — concurrency (default 20).
-- `format` — `json` (default, writes `results.json`) or `csv` (writes `results.csv`).
-
-Example:
-
-```
-echo "deadstartup.github.io\nabandoned.herokuapp.com" > targets.txt
-python3 scanner.py targets.txt 50 json
-```
-
-## catcher.py
-
-```
+```bash
+git clone https://github.com/pancracker-s/dead-domain-tap.git
+cd dead-domain-tap
 pip install -r requirements.txt
-PORT=9000 python3 catcher.py
+python3 app.py
 ```
 
-It listens on `0.0.0.0:8080` (override with `PORT`). Every request is appended to `captured.jsonl` with method, path, headers, query, body, and source IP. Route a dead domain's CNAME/webhook endpoint to this host and you own the callback stream.
+Then open `http://localhost:5000`.
 
 ## Workflow
 
-1. Gather dead/expired company domains.
-2. `scanner.py` to find dangling CNAMEs and takeover-prone subdomains.
-3. Backorder/grab the juiciest expired names.
-4. Point their webhook endpoints at `catcher.py`.
-5. Harvest.
+1. Go to **Auto-Discover**, enter a dead company name.
+2. Watch HIGH/DEAD_DNS findings land on the dashboard.
+3. Copy the juiciest dead domains, backorder/grab them.
+4. Point their CNAME/webhook endpoints at `http://your-server/catch/*`.
+5. Watch **Captured Webhooks** fill up.
 
-**Warning:** This is offensive security tooling. Only run against assets you own or have explicit permission to test.
+## Routes
+
+- `GET /` — dashboard
+- `POST /discover` — auto-discover by keyword
+- `POST /scan` — manual target list scan
+- `/catch/<path>` — webhook harvester
+- `GET /caught` — view captured requests
+- `GET /api/findings` — JSON findings
+
+**Warning:** Offensive security tooling. Only run against assets you own or have explicit permission to test.
