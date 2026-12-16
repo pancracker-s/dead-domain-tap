@@ -1,14 +1,7 @@
-#!/usr/bin/env python3
-# dead-domain-tap scanner — concurrent subdomain-takeover fingerprinting
-import sys
-import socket
-import urllib.request
-import urllib.error
-import json
-import csv
+# scanner.py — dead domain discovery & takeover detection engine
+import socket, urllib.request, urllib.error, requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-# Service marker -> (body fingerprint, service name)
 FINGERPRINTS = {
     "github.io": ("There isn't a GitHub Pages site here", "GitHub Pages"),
     "herokuapp.com": ("No such app", "Heroku"),
@@ -37,20 +30,20 @@ FINGERPRINTS = {
     "medium.com": ("No such publication", "Medium"),
 }
 
-def resolve_cname(host):
+def resolve(host):
     try:
-        answers = socket.getaddrinfo(host, None)
-        return [a[4][0] for a in answers]
+        infos = socket.getaddrinfo(host, None)
+        return [a[4][0] for a in infos]
     except Exception:
         return []
 
-def check(target):
+def scan_target(target):
     target = target.strip().rstrip("/")
     if not target.startswith("http"):
         target = "http://" + target
-    result = {"target": target, "cname": [], "risk": None, "service": None, "evidence": None}
-    host = target.split("/", 3)[2]
-    result["cname"] = resolve_cname(host)
+    host = target.split("//", 1)[1].split("/", 1)[0]
+    result = {"target": target, "host": host, "cname": [], "risk": "CLEAN", "service": None, "evidence": None}
+    result["cname"] = resolve(host)
     try:
         req = urllib.request.Request(target, headers={"User-Agent": "Mozilla/5.0 dead-domain-tap"})
         with urllib.request.urlopen(req, timeout=8) as resp:
@@ -62,41 +55,42 @@ def check(target):
         return result
     low = body.lower()
     for marker, (sig, svc) in FINGERPRINTS.items():
-        if marker in host or marker in low:
-            if sig.lower() in low:
-                result["risk"] = "HIGH"
-                result["service"] = svc
-                result["evidence"] = sig
-                return result
-    result["risk"] = "CLEAN"
+        if (marker in host or marker in low) and sig.lower() in low:
+            result["risk"] = "HIGH"
+            result["service"] = svc
+            result["evidence"] = sig
+            return result
     return result
 
-def main():
-    if len(sys.argv) < 2:
-        print("usage: python3 scanner.py targets.txt [threads] [format]")
-        sys.exit(1)
-    targets = [t.strip() for t in open(sys.argv[1]) if t.strip()]
-    threads = int(sys.argv[2]) if len(sys.argv) > 2 else 20
+def scan_list(targets, threads=20):
     out = []
     with ThreadPoolExecutor(max_workers=threads) as ex:
-        futs = {ex.submit(check, t): t for t in targets}
+        futs = {ex.submit(scan_target, t): t for t in targets if t.strip()}
         for fut in as_completed(futs):
-            r = fut.result()
-            out.append(r)
-            tag = r["risk"] or "ERROR"
-            print(f"[{tag}] {r['target']} -> {r.get('service','-')} {r.get('evidence','')}")
-    fmt = sys.argv[3] if len(sys.argv) > 3 else "json"
-    if fmt == "csv":
-        with open("results.csv", "w", newline="") as f:
-            w = csv.writer(f)
-            w.writerow(["target", "risk", "service", "evidence", "cname"])
-            for r in out:
-                w.writerow([r["target"], r["risk"], r.get("service", ""), r.get("evidence", ""), ",".join(r["cname"])])
-        print("saved results.csv")
-    else:
-        with open("results.json", "w") as f:
-            json.dump(out, f, indent=2)
-        print("saved results.json")
+            out.append(fut.result())
+    return out
 
-if __name__ == "__main__":
-    main()
+def discover_dead(keyword, limit=200):
+    found = []
+    try:
+        url = f"https://crt.sh/?q=.{keyword}&output=json"
+        r = requests.get(url, timeout=25)
+        entries = r.json()
+    except Exception:
+        return found
+    subs = set()
+    for e in entries:
+        for n in (e.get("name_value") or "").split("\n"):
+            n = n.strip().lower()
+            if n and "*" not in n:
+                subs.add(n)
+    subs = list(subs)[:limit]
+    for sub in subs:
+        ips = resolve(sub)
+        if not ips:
+            found.append({"target": sub, "host": sub, "cname": [], "risk": "DEAD_DNS", "service": "DNS", "evidence": "NXDOMAIN"})
+        else:
+            res = scan_target(f"http://{sub}")
+            if res.get("risk") == "HIGH":
+                found.append(res)
+    return found
