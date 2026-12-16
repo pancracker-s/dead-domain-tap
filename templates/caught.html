@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="bg-gray-900/50 p-6 rounded-xl border border-gray-800 overflow-x-auto">
+  <h2 class="text-xl font-bold text-purple-500 mb-4">Captured Webhooks</h2>
+  <table class="w-full text-xs">
+    <thead class="bg-gray-900 text-gray-400 uppercase sticky top-0 z-10">
+      <tr><th class="p-3">Time</th><th class="p-3">Method</th><th class="p-3">Path</th><th class="p-3">Remote</th><th class="p-3">Body</th></tr>
+    </thead>
+    <tbody class="divide-y divide-gray-800 font-mono">
+      {% for c in captures %}
+      <tr class="hover:bg-gray-800/30">
+        <td class="p-3 text-gray-400">{{ c['time'] }}</td>
+        <td class="p-3 text-gray-300">{{ c['method'] }}</td>
+        <td class="p-3 text-gray-200 truncate max-w-xs">{{ c['path'] }}</td>
+        <td class="p-3 text-gray-500">{{ c['remote'] }}</td>
+        <td class="p-3 text-gray-500 truncate max-w-sm">{{ (c['body'] or '')[:120] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="p-8 text-center text-gray-500">No captures yet. Point a dead domain's webhooks at <code>/catch/*</code>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
