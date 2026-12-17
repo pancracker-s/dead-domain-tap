@@ -121,6 +121,15 @@ def api_findings():
     c.close(); conn.close()
     return jsonify(rows)
 
+@app.route("/api/captures")
+def api_captures():
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute("SELECT * FROM captures ORDER BY id DESC LIMIT 200")
+    rows = c.fetchall()
+    c.close(); conn.close()
+    return jsonify(rows)
+
 @app.route("/api/captures/count")
 def api_captures_count():
     conn = get_conn()
