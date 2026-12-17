@@ -5,30 +5,70 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>dead-domain-tap</title>
 <script src="https://cdn.tailwindcss.com"></script>
-<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  .font-mono { font-family: 'Courier Prime', monospace; }
+  .font-sans { font-family: 'Inter', sans-serif; }
+  .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+  .scrollbar-thin::-webkit-scrollbar-track { background: #18181b; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 3px; }
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #52525b; }
+  .row-highlight { animation: rowHighlight 2s ease-out; }
+  @keyframes rowHighlight { 0% { background-color: rgba(239, 68, 68, 0.2); } 100% { background-color: transparent; } }
+  .row-highlight-dead { animation: rowHighlightDead 2s ease-out; }
+  @keyframes rowHighlightDead { 0% { background-color: rgba(249, 115, 22, 0.2); } 100% { background-color: transparent; } }
+</style>
 </head>
-<body class="bg-gray-950 text-gray-100 font-sans antialiased">
+<body class="bg-gray-950 text-gray-100 font-sans antialiased min-h-screen flex flex-col">
 <nav class="border-b border-gray-800 bg-gray-900/80 backdrop-blur sticky top-0 z-50">
   <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
     <div class="flex items-center gap-2">
       <div class="w-3 h-3 bg-red-600 rounded-full animate-pulse"></div>
-      <a href="/" class="font-bold text-xl tracking-tighter text-red-500">dead-domain-tap</a>
+      <a href="/" class="font-bold text-xl tracking-tighter text-red-500 hover:text-red-400 transition">dead-domain-tap</a>
+      <span class="hidden sm:inline px-2 py-0.5 text-xs font-mono bg-gray-800 text-gray-400 rounded">v2.0</span>
     </div>
-    <div class="flex gap-4">
-      <a href="/" class="text-gray-300 hover:text-white">Dashboard</a>
-      <a href="/discover" class="text-red-500 hover:text-red-400 font-semibold">Auto-Discover</a>
-      <a href="/caught" class="text-gray-300 hover:text-white">Captured {{ caps }}</a>
+    <div class="flex gap-1">
+      <a href="/" class="px-3 py-2 text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-800 rounded-lg transition">Dashboard</a>
+      <a href="/discover" class="px-3 py-2 text-sm font-medium text-red-500 hover:text-red-400 hover:bg-red-900/20 rounded-lg transition">Auto-Discover</a>
+      <a href="/caught" class="px-3 py-2 text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-800 rounded-lg transition flex items-center gap-1">
+        Webhooks
+        <span class="px-1.5 py-0.5 text-xs font-mono bg-purple-900/30 text-purple-400 rounded" id="cap-count">{{ caps }}</span>
+      </a>
+      <a href="/health" class="px-3 py-2 text-sm font-mono text-gray-500 hover:text-gray-300" target="_blank" title="Health check">⚡</a>
     </div>
   </div>
 </nav>
 
-<main class="max-w-7xl mx-auto px-6 py-8">
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
   {% block content %}{% endblock %}
 </main>
 
-<footer class="border-t border-gray-800 bg-gray-900 py-6 text-center text-gray-500 text-sm">
-  dead-domain-tap — catch what others abandon. Offensive security tooling. Own your scope.
+<footer class="border-t border-gray-800 bg-gray-900 py-4">
+  <div class="max-w-7xl mx-auto px-4 text-center text-sm text-gray-500">
+    <span class="font-mono">dead-domain-tap</span> — catch what others abandon.<br>
+    <span class="text-xs">Offensive security tooling. Only run against assets you own or have explicit permission to test.</span>
+  </div>
 </footer>
+
+<script>
+  // Auto-refresh counts every 10s
+  setInterval(async () => {
+    try {
+      const r = await fetch('/api/findings');
+      const data = await r.json();
+      const high = data.filter(f => f.risk === 'HIGH').length;
+      const dead = data.filter(f => f.risk === 'DEAD_DNS').length;
+      document.getElementById('high-count')?.textContent = high;
+      document.getElementById('dead-count')?.textContent = dead;
+    } catch (e) {}
+    try {
+      const r = await fetch('/api/captures/count');
+      const data = await r.json();
+      document.getElementById('cap-count')?.textContent = data.count;
+    } catch (e) {}
+  }, 10000);
+</script>
 </body>
 </html>
