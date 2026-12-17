@@ -121,6 +121,15 @@ def api_findings():
     c.close(); conn.close()
     return jsonify(rows)
 
+@app.route("/api/captures/count")
+def api_captures_count():
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM captures")
+    count = c.fetchone()[0]
+    c.close(); conn.close()
+    return jsonify({"count": count})
+
 @app.route("/health")
 def health():
     return jsonify({"status": "ok", "db": "postgresql" if USE_PG else "sqlite"})
